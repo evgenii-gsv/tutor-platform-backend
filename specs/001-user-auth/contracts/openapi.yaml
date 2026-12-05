@@ -1,0 +1,377 @@
+openapi: 3.1.1
+info:
+  title: Tutor Platform Backend — регистрация и вход через go-auth
+  version: 0.2.0
+  description: |
+    Черновик интеграции. Ручки приложения описаны отдельно от нативных
+    обработчиков go-auth. Wire-ответы нативных обработчиков сверяем на
+    закреплённом теге. Прикладные ошибки содержат code. Секреты сессии
+    передаются в cookies.
+servers:
+  - url: http://localhost:8080
+security: []
+paths:
+  /auth/csrf-token:
+    get:
+      operationId: getCsrfToken
+      summary: Получить CSRF-токен go-auth
+      x-upstream: go-auth
+      responses:
+        '200':
+          description: CSRF-токен и cookie для браузерных запросов
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token]
+                properties:
+                  token: { type: string }
+  /auth/register:
+    post:
+      operationId: registerTeacher
+      summary: Начать регистрацию преподавателя
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherRegistration'
+      responses:
+        '201':
+          description: Ожидается подтверждение email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Registration'
+        '409':
+          description: Адрес занят или регистрация уже начата
+        '429':
+          description: Превышен лимит
+        '503':
+          description: Исход регистрации требует сверки
+        default:
+          $ref: '#/components/responses/AppError'
+  /auth/verify-email:
+    post:
+      operationId: verifyEmail
+      summary: Подтвердить email преподавателя, затем войти по паролю
+      x-upstream: go-auth
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, writeOnly: true }
+      responses:
+        '200':
+          description: Адрес подтверждён, следующий шаг — парольный вход
+        default:
+          description: Ответ ошибки нативного обработчика go-auth
+  /auth/verify-email/resend:
+    post:
+      operationId: resendTeacherVerification
+      summary: Запросить повтор кода подтверждения преподавателя
+      x-upstream: go-auth
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string }
+      responses:
+        '200':
+          description: Запрос обработан с одинаковым ответом для разных состояний адреса
+        default:
+          description: Ответ ошибки нативного обработчика go-auth
+  /auth/login:
+    post:
+      operationId: login
+      summary: Войти по email и паролю
+      x-upstream: go-auth
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '200':
+          description: Сессия установлена либо требуется подтверждение email. До подтверждения доступ закрыт.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/Cookies'
+        default:
+          description: Ответ ошибки нативного обработчика go-auth
+  /auth/refresh:
+    post:
+      operationId: refresh
+      summary: Продлить вход по cookie go-auth
+      x-upstream: go-auth
+      security:
+        - RefreshCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Вход продлён. Cookie ротируется при выдаче новой пары.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/Cookies'
+        default:
+          description: Ответ ошибки нативного обработчика go-auth
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Отозвать текущую сессию
+      x-upstream: go-auth
+      security:
+        - SessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Сессия отозвана и cookies очищены
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/Cookies'
+        default:
+          description: Ответ ошибки нативного обработчика go-auth
+  /me:
+    get:
+      operationId: getMe
+      summary: Получить собственный прикладной профиль
+      security:
+        - SessionCookie: []
+      responses:
+        '200':
+          description: Профиль платформы
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          description: Вход требуется или сессия отозвана
+        '409':
+          description: Привязка профиля ещё не завершена
+        default:
+          $ref: '#/components/responses/AppError'
+  /me/complete-profile:
+    post:
+      operationId: completeProfile
+      summary: Завершить прикладную привязку после сбоя
+      security:
+        - SessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Связанный профиль текущего аккаунта
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          description: Требуется сессия
+        '409':
+          description: Для привязки нужна сверка исхода регистрации
+        default:
+          $ref: '#/components/responses/AppError'
+  /student-invitations:
+    post:
+      operationId: inviteStudent
+      summary: Пригласить ученика от имени вошедшего преподавателя
+      security:
+        - SessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Contact'
+      responses:
+        '200':
+          description: Действующее приглашение этого преподавателя. Письмо повторно не отправляется.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+        '201':
+          description: Приглашение создано, ответ отражает результат доставки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+        '401':
+          description: Требуется сессия
+        '403':
+          description: Требуется прикладная роль преподавателя
+        '409':
+          description: Адрес занят или приглашение уже выдано другим преподавателем
+        '503':
+          description: Исход выдачи требует сверки
+        default:
+          $ref: '#/components/responses/AppError'
+  /student-invitations/accept:
+    post:
+      operationId: acceptStudentInvitation
+      summary: Принять приглашение, задать пароль, создать профиль и связь
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, password]
+              properties:
+                token: { type: string, writeOnly: true }
+                password:
+                  $ref: '#/components/schemas/Password'
+      responses:
+        '201':
+          description: Профиль ученика связан с учётной записью. Дальше парольный вход.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user_id]
+                properties:
+                  user_id: { type: string, format: uuid }
+        '400':
+          description: Неверный запрос, пароль или токен
+        '409':
+          description: Конфликт учётной записи или привязка в процессе
+        '410':
+          description: Приглашение истекло или использовано
+        '503':
+          description: Исход активации требует сверки
+        default:
+          $ref: '#/components/responses/AppError'
+components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: goauth_session
+    RefreshCookie:
+      type: apiKey
+      in: cookie
+      name: goauth_refresh
+  parameters:
+    Origin:
+      name: Origin
+      in: header
+      required: true
+      schema: { type: string }
+    Csrf:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      schema: { type: string }
+  headers:
+    Cookies:
+      description: Cookie сессии и refresh, устанавливаемые или очищаемые go-auth
+      schema: { type: string }
+  responses:
+    AppError:
+      description: Ошибка прикладной ручки
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code]
+            properties:
+              code: { type: string }
+  schemas:
+    Contact:
+      type: object
+      additionalProperties: false
+      required: [email, first_name, last_name]
+      properties:
+        email: { type: string }
+        first_name: { type: string }
+        last_name: { type: string }
+    Password:
+      type: string
+      format: password
+      writeOnly: true
+    TeacherRegistration:
+      type: object
+      additionalProperties: false
+      required: [email, first_name, last_name, password]
+      properties:
+        email: { type: string }
+        first_name: { type: string }
+        last_name: { type: string }
+        password:
+          $ref: '#/components/schemas/Password'
+    Registration:
+      type: object
+      required: [state, delivery_status]
+      properties:
+        state: { const: awaiting_verification }
+        delivery_status:
+          $ref: '#/components/schemas/Delivery'
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string }
+        password:
+          $ref: '#/components/schemas/Password'
+    Invitation:
+      type: object
+      required: [invitation_id, expires_at, delivery_status]
+      properties:
+        invitation_id: { type: string, format: uuid }
+        expires_at: { type: string, format: date-time }
+        delivery_status:
+          $ref: '#/components/schemas/Delivery'
+    Delivery:
+      type: string
+      enum: [sent, failed, unknown]
+    Profile:
+      type: object
+      additionalProperties: false
+      required: [user_id, role, email, first_name, last_name]
+      properties:
+        user_id: { type: string, format: uuid }
+        role: { type: string, enum: [teacher, student] }
+        email: { type: string }
+        first_name: { type: string }
+        last_name: { type: string }
+        teacher_id: { type: string, format: uuid }
+      if:
+        properties:
+          role: { const: student }
+        required: [role]
+      then:
+        required: [teacher_id]
+      else:
+        not:
+          required: [teacher_id]
