@@ -1,0 +1,14 @@
+.DS_Store
+.idea/
+.vscode/
+*.tmp
+*.swp
+*.exe
+*.test
+*.out
+/vendor/
+/tutor-api
+.env
+.env.*
+*.jsonl
+*.cookies
