@@ -12,6 +12,15 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+const apiV1Path = "/api/1"
+
+type browserAuth interface {
+	Handler(pattern string) (http.Handler, bool)
+	RateLimitWithPattern(pattern string) func(http.Handler) http.Handler
+	ProtectRoute(pattern string, handler http.Handler) http.Handler
+	CORS(handler http.Handler) http.Handler
+}
+
 type UseCases struct {
 	Register         *usecase.Register
 	GetProfile       *usecase.GetProfile
@@ -25,7 +34,18 @@ type handlers struct {
 	logger *slog.Logger
 }
 
-func NewRouter(origin string, provider *auth.Provider, cases UseCases, logger *slog.Logger) (http.Handler, error) {
+func NewRouter(origin string, provider browserAuth, cases UseCases, logger *slog.Logger) (http.Handler, error) {
+	v1, err := newV1Router(origin, provider, cases, logger)
+	if err != nil {
+		return nil, err
+	}
+	mux := http.NewServeMux()
+	// go-auth checks its canonical paths. Strip the version at the mount.
+	mux.Handle(apiV1Path+"/", http.StripPrefix(apiV1Path, provider.CORS(v1)))
+	return mux, nil
+}
+
+func newV1Router(origin string, provider browserAuth, cases UseCases, logger *slog.Logger) (*chi.Mux, error) {
 	h := handlers{cases: cases, logger: logger}
 	router := chi.NewRouter()
 	checkOrigin := requireOrigin(origin)
@@ -37,7 +57,7 @@ func NewRouter(origin string, provider *auth.Provider, cases UseCases, logger *s
 		handle(pattern, provider.RateLimitWithPattern(pattern)(handler))
 	}
 	protected := func(pattern string, handler func(http.ResponseWriter, *http.Request, domain.Subject)) {
-		handle(pattern, provider.Protect(pattern, authenticated(handler)))
+		handle(pattern, provider.ProtectRoute(pattern, authenticated(handler)))
 	}
 
 	open("POST /auth/register", h.register)
@@ -60,7 +80,7 @@ func NewRouter(origin string, provider *auth.Provider, cases UseCases, logger *s
 		}
 		handle(pattern, handler)
 	}
-	return provider.CORS(router), nil
+	return router, nil
 }
 
 func authenticated(handler func(http.ResponseWriter, *http.Request, domain.Subject)) http.HandlerFunc {

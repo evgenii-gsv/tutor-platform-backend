@@ -31,6 +31,7 @@ import (
 )
 
 const origin = "https://tutor.example.test"
+const apiBase = origin + "/api/1"
 const password = "Local tutor test passphrase 42"
 
 type testMailer struct {
@@ -168,7 +169,7 @@ func (b *browser) clone() *browser {
 
 func (b *browser) send(method, path, source, csrf string, body any) *httptest.ResponseRecorder {
 	payload, _ := json.Marshal(body)
-	request := httptest.NewRequest(method, origin+path, bytes.NewReader(payload))
+	request := httptest.NewRequest(method, apiBase+path, bytes.NewReader(payload))
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}

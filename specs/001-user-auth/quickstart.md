@@ -1,7 +1,7 @@
 # Проверка интеграции go-auth через API
 
 Запускайте после реализации из корня проекта. Понадобятся Go 1.27.x с
-актуальным патчем, Docker, curl, jq и openssl. Сверяемся с [контрактом](contracts/openapi.yaml)
+актуальным патчем, Docker, curl, jq и openssl. Сверяемся с [контрактом](../../api/openapi.yaml)
 и [этапами плана](plan.md). Коды и ссылки берём из вывода процесса.
 
 ## Проверка go-auth v0.5.6
@@ -34,6 +34,7 @@ umask 077
 TUTOR_AUTH_TMP="$(mktemp -d)"
 export DATABASE_URL='postgres://tutor:tutor_local@127.0.0.1:55432/tutor?sslmode=disable'
 export APP_ORIGIN='http://localhost:8080'
+API_BASE="$APP_ORIGIN/api/1"
 export HTTP_ADDR='127.0.0.1:8080'
 export GOAUTH_SECRET="$(openssl rand -hex 32)"
 go tool goauth migrate --driver postgres --dsn "$DATABASE_URL"
@@ -67,9 +68,9 @@ student_jar="$TUTOR_AUTH_TMP/student.cookies"
 post_json() {
   local jar="$1" route="$2" csrf
   shift 2
-  csrf="$(curl -fsS -b "$jar" -c "$jar" "$APP_ORIGIN/auth/csrf-token" | jq -er .token)" || return
+  csrf="$(curl -fsS -b "$jar" -c "$jar" "$API_BASE/auth/csrf-token" | jq -er .token)" || return
   curl -fsS -b "$jar" -c "$jar" -X POST -H "Origin: $APP_ORIGIN" \
-    -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' "$@" "$APP_ORIGIN$route"
+    -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' "$@" "$API_BASE$route"
 }
 ```
 
@@ -84,7 +85,7 @@ post_json "$teacher_jar" /auth/register \
 ```
 
 Возьмите код преподавателя из вывода сервиса и положите в переменную
-`teacher_code`. Проверьте, что вход до подтверждения не открывает `GET /me`.
+`teacher_code`. Проверьте, что вход до подтверждения не открывает `GET /api/1/me`.
 
 ```bash
 jq -nc --arg code "$teacher_code" '{code:$code}' |
@@ -93,7 +94,7 @@ jq -nc --arg code "$teacher_code" '{code:$code}' |
 post_json "$teacher_jar" /auth/login \
   -d '{"email":"teacher@example.test","password":"Tutor local teacher passphrase 42"}'
 
-teacher_id="$(curl -fsS -b "$teacher_jar" -c "$teacher_jar" "$APP_ORIGIN/me" |
+teacher_id="$(curl -fsS -b "$teacher_jar" -c "$teacher_jar" "$API_BASE/me" |
   jq -er 'select(.role == "teacher") | .user_id')"
 
 post_json "$teacher_jar" /student-invitations \
@@ -110,7 +111,7 @@ jq -nc --arg token "$invite_token" '{token:$token,password:"Tutor local student 
 post_json "$student_jar" /auth/login \
   -d '{"email":"student@example.test","password":"Tutor local student passphrase 42"}'
 
-curl -fsS -b "$student_jar" -c "$student_jar" "$APP_ORIGIN/me" |
+curl -fsS -b "$student_jar" -c "$student_jar" "$API_BASE/me" |
   jq -e --arg teacher "$teacher_id" \
     '.role == "student" and .teacher_id == $teacher and .first_name == "Иван" and .last_name == "Петров"'
 jq -se '[.[] | select(.recipient == "student@example.test")] | length == 1' "$TUTOR_AUTH_TMP/mail.jsonl"
@@ -119,12 +120,15 @@ post_json "$teacher_jar" /auth/refresh
 cp "$teacher_jar" "$TUTOR_AUTH_TMP/before-logout.cookies"
 post_json "$teacher_jar" /auth/logout
 test "$(curl -sS -b "$TUTOR_AUTH_TMP/before-logout.cookies" -o /dev/null \
-  -w '%{http_code}' "$APP_ORIGIN/me")" = 401
+  -w '%{http_code}' "$API_BASE/me")" = 401
 ```
 
 После выхода сохранённая копия сессии теряет доступ к профилю и продлению.
 
 ## Интеграционные тесты
+
+Проверка методов, путей и префикса OpenAPI входит в `go test ./...`
+и запускается без PostgreSQL.
 
 ```bash
 TUTOR_TEST_DATABASE_URL="$DATABASE_URL" go test -race -count=1 ./...
@@ -137,7 +141,7 @@ TUTOR_TEST_DATABASE_URL="$DATABASE_URL" go test -race -count=1 ./...
 Проверяем лимиты, отказ ученику с тем же техническим правом, гонки выдачи
 и принятия, сбой до сохранения ID аккаунта и сбой записи профиля. До завершения
 привязки прикладные ручки возвращают `409`. Параллельные вызовы
-`POST /me/complete-profile` завершаются одним профилем и одной связью.
+`POST /api/1/me/complete-profile` завершаются одним профилем и одной связью.
 На PostgreSQL 18.7 прошли 9 тестов с детектором гонок Go.
 Отдельный тест проверяет, что приложение отклоняет привязку ученика,
 если профиль преподавателя отсутствует.

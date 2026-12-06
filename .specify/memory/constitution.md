@@ -1,10 +1,10 @@
 <!--
 Sync Impact Report
-Version change: 0.2.0 → 0.3.0
-Principles added: application layers, business rules in Go
-Sections updated: Core Principles, Governance
+Version change: 0.3.0 → 0.4.0
+Principles added: none
+Sections updated: feature workflow (HTTP API versioning and OpenAPI)
 Sections removed: none
-Downstream check: plan-template consults the constitution in Constitution Check
+Downstream update: api/openapi.yaml and specs/001-user-auth/plan.md
 Deferred: ratification date pending confirmation
 -->
 # Конституция Tutor Platform Backend
@@ -49,6 +49,10 @@ Deferred: ratification date pending confirmation
 В Spec Kit описываем поведение фичи в `spec.md`, техническое решение в `plan.md`,
 порядок реализации в `tasks.md`.
 
+Публичные HTTP-маршруты размещаем под `/api/<версия>`. Первый префикс —
+`/api/1`. Контракт сервиса храним в [api/openapi.yaml](../../api/openapi.yaml).
+При изменении метода, пути, запроса или ответа обновляем OpenAPI вместе с кодом.
+
 ## Governance
 
 В разделе `Constitution Check` каждого технического плана сверяем решение
@@ -58,4 +62,4 @@ Deferred: ratification date pending confirmation
 Версию меняем по SemVer. Старший номер меняем при несовместимых изменениях,
 второй — при добавлении принципов, третий — при уточнениях формулировок.
 
-**Version**: 0.3.0 | **Ratified**: TODO(RATIFICATION_DATE) | **Last Amended**: 2026-12-06
+**Version**: 0.4.0 | **Ratified**: TODO(RATIFICATION_DATE) | **Last Amended**: 2026-12-06

@@ -1,11 +1,11 @@
 # Задачи — Регистрация и вход через go-auth
 
 Фича `001-user-auth` · [Спецификация](spec.md) · [План](plan.md) ·
-[Модель данных](data-model.md) · [OpenAPI](contracts/openapi.yaml) · [Quickstart](quickstart.md)
+[Модель данных](data-model.md) · [OpenAPI](../../api/openapi.yaml) · [Quickstart](quickstart.md)
 
 Формат пункта — ID задачи, необязательная метка `[P]`, метка истории для
 этапов US1–US4 и путь к файлу. Метка `[P]` означает, что после указанных
-зависимостей работу можно выполнить параллельно.
+зависимостей работу можно выполнить параллельно. HTTP-пути в задачах указаны относительно `/api/1`.
 
 ## Этап 1 — Проверка библиотеки
 
@@ -19,7 +19,7 @@
   Проверить отказ без права, конфликт адреса, активацию по одному письму и сбой mailer после commit.
   Зафиксировать настройку роли и исходы в `specs/001-user-auth/research.md`.
 - [X] T004 Найти доверенные сведения для сверки после commit go-auth и потери subject при регистрации преподавателя и принятии приглашения. Записать способы сверки и тег в `specs/001-user-auth/research.md` и `specs/001-user-auth/plan.md`.
-  Согласовать ответы с `specs/001-user-auth/contracts/openapi.yaml`.
+  Согласовать ответы с `api/openapi.yaml`.
 
 **Результат этапа.** Вход, делегированное приглашение и безопасная сверка
 подтверждены. Если любая из этих проверок выявит несовместимость, фиксируем
@@ -57,7 +57,7 @@
   Покрыть занятый email, одинаковую ошибку для неизвестного адреса и неверного пароля и лимиты входа, подтверждения и отправки кода.
 - [X] T017 [US1] Реализовать запуск регистрации, вызов go-auth и сохранение профиля из доверенного результата в `internal/usecase/userauth/register.go`.
   Данные `app_onboarding.first_name` и `app_onboarding.last_name` берём из [data-model.md](data-model.md#преподаватель).
-- [X] T018 [US1] Подключить обёртку `/auth/register` и библиотечные обработчики CSRF, подтверждения, повтора кода и входа в `internal/handler/httpapi/register.go` по [OpenAPI](contracts/openapi.yaml).
+- [X] T018 [US1] Подключить обёртку `/auth/register` и библиотечные обработчики CSRF, подтверждения, повтора кода и входа в `internal/handler/httpapi/register.go` по [OpenAPI](../../api/openapi.yaml).
 - [X] T019 [US1] Реализовать получение собственного профиля в `internal/usecase/userauth/get_profile.go` и `internal/handler/httpapi/profile.go`.
   Ручка `GET /me` покрывает критерий SC-001.
 
@@ -76,7 +76,7 @@
   Поля `app_student_invitations.first_name` и `app_student_invitations.last_name` сохранять по [data-model.md](data-model.md#записи-приложения).
 - [X] T023 [US2] Реализовать принятие в `internal/usecase/userauth/accept_invitation.go`. Сверять приглашение с нашей записью и сохранять subject от go-auth.
   Фиксировать профиль, связь и `accepted` одной транзакцией. Покрывает SC-002 и SC-003.
-- [X] T024 [US2] Подключить защищённую выдачу и приём одноразового токена в `internal/handler/httpapi/invitations.go` по [OpenAPI](contracts/openapi.yaml).
+- [X] T024 [US2] Подключить защищённую выдачу и приём одноразового токена в `internal/handler/httpapi/invitations.go` по [OpenAPI](../../api/openapi.yaml).
   Ответ принятия содержит ID ученика, cookie устанавливает последующий парольный вход.
 
 ## Этап 5 — US3. Роли и восстановление профиля (P3)
@@ -101,13 +101,13 @@ subject повторная привязка создаёт ровно один �
 
 - [X] T028 [US4] Добавить проверки продления, параллельных refresh, повтора старого refresh, предельного срока, выхода и отзыва всех сессий в `internal/handler/httpapi/session_integration_test.go`.
 - [X] T029 [US4] Подключить библиотечные обработчики продления и выхода со штатными cookie и CSRF в `internal/handler/httpapi/router.go`.
-  Маршруты `/auth/refresh` и `/auth/logout` сверить с [OpenAPI](contracts/openapi.yaml).
+  Маршруты `/auth/refresh` и `/auth/logout` сверить с [OpenAPI](../../api/openapi.yaml).
 - [X] T030 [US4] Реализовать внутреннюю операцию отзыва всех входов через подтверждённый API go-auth и доверенного actor в `internal/auth/sessions.go`. Покрывает критерий SC-005.
 
 ## Этап 7 — Сквозная проверка
 
 - [X] T031 Прогнать интеграционные тесты на чистой PostgreSQL после обоих наборов миграций. Проверить журнал на секреты сессии, отдельно от тестовых писем. Результат записать в `specs/001-user-auth/quickstart.md`.
-- [X] T032 Пройти HTTP-сценарии из `specs/001-user-auth/quickstart.md`. Сверить реальные статусы, CSRF, cookie и прикладные ответы с `specs/001-user-auth/contracts/openapi.yaml`.
+- [X] T032 Пройти HTTP-сценарии из `specs/001-user-auth/quickstart.md`. Сверить реальные статусы, CSRF, cookie и прикладные ответы с `api/openapi.yaml`.
 
 ## Зависимости и порядок
 

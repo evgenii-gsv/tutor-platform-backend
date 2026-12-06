@@ -1,14 +1,15 @@
 openapi: 3.1.1
 info:
-  title: Tutor Platform Backend — регистрация и вход через go-auth
+  title: Tutor Platform Backend API
   version: 0.2.0
   description: |
-    Контракт с go-auth v0.5.6. Ответы приложения об ошибках содержат code.
+    Публичный контракт Tutor Platform. Версия маршрутов задаётся в адресе сервера.
+    Ответы приложения об ошибках содержат code.
     Ошибки библиотечных обработчиков и проверок сессии, CSRF и лимитов
     сохраняют формат go-auth с полем error. Секреты сессии передаются в
     HttpOnly cookies.
 servers:
-  - url: http://localhost:8080
+  - url: /api/1
 security: []
 paths:
   /auth/csrf-token:
@@ -101,7 +102,14 @@ paths:
                 email: { type: string }
       responses:
         '200':
-          description: Запрос обработан с одинаковым ответом для разных состояний адреса
+          description: Запрос принят. Ответ одинаков для разных состояний адреса.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: { type: string }
         default:
           description: Ответ ошибки нативного обработчика go-auth
   /auth/login:
@@ -149,6 +157,13 @@ paths:
           headers:
             Set-Cookie:
               $ref: '#/components/headers/Cookies'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [step]
+                properties:
+                  step: { enum: [authenticated, verify_email] }
         default:
           description: Ответ ошибки нативного обработчика go-auth
   /auth/logout:
@@ -167,6 +182,14 @@ paths:
           headers:
             Set-Cookie:
               $ref: '#/components/headers/Cookies'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [step]
+                properties:
+                  step: { const: sign_in }
+                  message: { type: string }
         default:
           description: Ответ ошибки нативного обработчика go-auth
   /me:
