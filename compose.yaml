@@ -1,0 +1,55 @@
+x-postgres-client: &postgres-client
+  DATABASE_URL: postgres://tutor@db:5432/tutor?sslmode=disable
+  PGPASSWORD: ${POSTGRES_PASSWORD:-tutor_local}
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: tutor
+      POSTGRES_USER: tutor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tutor_local}
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, tutor, -d, tutor]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    image: tutor-api:local
+    pull_policy: never
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        goauth migrate --driver postgres --dsn "$$DATABASE_URL"
+        exec tutor-api migrate
+    environment: *postgres-client
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: tutor-api:local
+    build:
+      context: .
+      labels:
+        org.opencontainers.image.revision: ${TUTOR_REVISION:-local}
+    environment:
+      <<: *postgres-client
+      HTTP_ADDR: 0.0.0.0:8080
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/api/1/auth/csrf-token]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    stop_grace_period: 35s
+
+volumes:
+  postgres:

@@ -1,0 +1,11 @@
+services:
+  db:
+    ports:
+      - "127.0.0.1:${LOCAL_POSTGRES_PORT:-55432}:5432"
+
+  api:
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:${LOCAL_HTTP_PORT:-8080}}
+      GOAUTH_SECRET: ${GOAUTH_SECRET:-tutor-local-only-secret-change-outside-compose}
+    ports:
+      - "127.0.0.1:${LOCAL_HTTP_PORT:-8080}:8080"

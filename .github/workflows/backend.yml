@@ -1,0 +1,128 @@
+name: Backend
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: tutor_test
+          POSTGRES_USER: tutor_test
+          POSTGRES_PASSWORD: tutor_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U tutor_test -d tutor_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Run unit and PostgreSQL integration tests
+        env:
+          TUTOR_TEST_DATABASE_URL: postgres://tutor_test:tutor_test@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/tutor_test?sslmode=disable
+        run: go test -race -count=1 ./...
+      - name: Smoke test local Compose
+        run: |
+          docker compose up --build --wait --wait-timeout 120
+          curl --fail --silent --show-error --max-time 10 --output /dev/null \
+            http://localhost:8080/api/1/auth/csrf-token
+      - name: Show Compose logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the tested commit is still at the head of main
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo 'Skipping deployment because main has advanced.'
+            exit 0
+          fi
+          echo 'current=true' >> "$GITHUB_OUTPUT"
+      - name: Deploy Compose over SSH
+        if: steps.revision.outputs.current == 'true'
+        env:
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          GOAUTH_SECRET: ${{ secrets.GOAUTH_SECRET }}
+          STAGING_PROXY_NETWORK: ${{ vars.PROXY_NETWORK }}
+          TUTOR_REVISION: ${{ github.sha }}
+        run: |
+          : "${SSH_HOST:?Set SSH_HOST}" "${SSH_USER:?Set SSH_USER}"
+          : "${SSH_KEY:?Set SSH_KEY}" "${SSH_KNOWN_HOSTS:?Set SSH_KNOWN_HOSTS}"
+
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/tutor-staging
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/tutor-staging-known-hosts
+          cat > ~/.ssh/config <<EOF
+          Host tutor-staging
+            HostName $SSH_HOST
+            User $SSH_USER
+            Port $SSH_PORT
+            IdentityFile ~/.ssh/tutor-staging
+            UserKnownHostsFile ~/.ssh/tutor-staging-known-hosts
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 10
+            ControlMaster auto
+            ControlPath ~/.ssh/tutor-staging-%C
+            ControlPersist 60
+          EOF
+
+          docker context create tutor-staging --docker host=ssh://tutor-staging
+          docker --context tutor-staging version
+          DOCKER_CONTEXT=tutor-staging bash deploy/staging.sh
+
+          for attempt in {1..12}; do
+            if status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+              --max-time 5 "$APP_ORIGIN/api/1/auth/csrf-token") && [[ "$status" == 200 ]]; then
+              echo 'Staging returned HTTP 200.'
+              exit 0
+            fi
+            if [[ "$attempt" -lt 12 ]]; then
+              sleep 5
+            fi
+          done
+          echo 'Staging did not return HTTP 200 before the HTTPS check timed out.' >&2
+          exit 1
