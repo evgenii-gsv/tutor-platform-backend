@@ -1,0 +1,27 @@
+name: tutor-staging
+
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD for staging}
+    restart: unless-stopped
+
+  migrate:
+    image: tutor-api:staging
+
+  api:
+    image: tutor-api:staging
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN for staging}
+      GOAUTH_SECRET: ${GOAUTH_SECRET:?Set GOAUTH_SECRET for staging}
+    networks:
+      default: {}
+      proxy:
+        aliases:
+          - tutor-staging-api
+    restart: unless-stopped
+
+networks:
+  proxy:
+    name: ${STAGING_PROXY_NETWORK:-tutor-staging-proxy}
+    external: true
