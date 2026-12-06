@@ -1,15 +1,15 @@
 <!--
 Sync Impact Report
-Version change: 0.1.0 → 0.2.0 (new principle)
-Principles added: explicit dependency injection
-Sections updated: Core Principles
+Version change: 0.2.0 → 0.3.0
+Principles added: application layers, business rules in Go
+Sections updated: Core Principles, Governance
 Sections removed: none
-Downstream update: specs/001-user-auth/plan.md
+Downstream check: plan-template consults the constitution in Constitution Check
 Deferred: ratification date pending confirmation
 -->
 # Конституция Tutor Platform Backend
 
-Первый черновик принципов для бэкенда кабинетов преподавателя и ученика.
+Принципы бэкенда кабинетов преподавателя и ученика.
 
 ## Core Principles
 
@@ -25,6 +25,21 @@ Deferred: ratification date pending confirmation
 функций. Точка входа собирает зависимости и управляет их жизненным циклом.
 В тестах передаём нужные реализации тем же способом.
 
+### III. Слои приложения
+
+Хэндлер разбирает запрос, вызывает юзкейс и формирует ответ.
+Юзкейс выполняет сценарий и объявляет интерфейсы нужных ему зависимостей.
+Репозиторий отвечает за операции хранения и их транзакции.
+Доменные типы и общие бизнес-правила храним в домене.
+Драйверы БД и SDK внешних сервисов подключаем в репозиториях и адаптерах.
+
+### IV. Бизнес-правила в Go
+
+Проверяем бизнес-данные, прикладные права и переходы состояний в Go.
+Если проверка и запись должны быть атомарными, выполняем их в одной транзакции.
+В БД задаём типы и ограничения целостности, например `NOT NULL` и `UNIQUE`.
+При необходимости защищаем проверяемые строки блокировками.
+
 ## Технический стек
 
 Для бэкенда планируем Go, для основной базы данных — PostgreSQL.
@@ -36,10 +51,11 @@ Deferred: ratification date pending confirmation
 
 ## Governance
 
-В разделе `Constitution Check` технического плана проверяем, что решение соответствует
-принципам проекта. При изменении принципа обновляем его описание в конституции.
+В разделе `Constitution Check` каждого технического плана сверяем решение
+с принципами проекта. Изменение принципа фиксируем в конституции с обоснованием
+и новой версией.
 
 Версию меняем по SemVer. Старший номер меняем при несовместимых изменениях,
 второй — при добавлении принципов, третий — при уточнениях формулировок.
 
-**Version**: 0.2.0 | **Ratified**: TODO(RATIFICATION_DATE) | **Last Amended**: 2026-12-05
+**Version**: 0.3.0 | **Ratified**: TODO(RATIFICATION_DATE) | **Last Amended**: 2026-12-06
