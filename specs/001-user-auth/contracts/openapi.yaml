@@ -3,10 +3,10 @@ info:
   title: Tutor Platform Backend — регистрация и вход через go-auth
   version: 0.2.0
   description: |
-    Черновик интеграции. Ручки приложения описаны отдельно от нативных
-    обработчиков go-auth. Wire-ответы нативных обработчиков сверяем на
-    закреплённом теге. Прикладные ошибки содержат code. Секреты сессии
-    передаются в cookies.
+    Контракт с go-auth v0.5.6. Ответы приложения об ошибках содержат code.
+    Ошибки библиотечных обработчиков и проверок сессии, CSRF и лимитов
+    сохраняют формат go-auth с полем error. Секреты сессии передаются в
+    HttpOnly cookies.
 servers:
   - url: http://localhost:8080
 security: []
@@ -28,7 +28,7 @@ paths:
                   token: { type: string }
   /auth/register:
     post:
-      operationId: registerTeacher
+      operationId: register
       summary: Начать регистрацию преподавателя
       parameters:
         - $ref: '#/components/parameters/Origin'
@@ -37,7 +37,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TeacherRegistration'
+              $ref: '#/components/schemas/RegistrationRequest'
       responses:
         '201':
           description: Ожидается подтверждение email
@@ -73,6 +73,13 @@ paths:
       responses:
         '200':
           description: Адрес подтверждён, следующий шаг — парольный вход
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [step]
+                properties:
+                  step: { enum: [sign_in, authenticated] }
         default:
           description: Ответ ошибки нативного обработчика go-auth
   /auth/verify-email/resend:
@@ -117,6 +124,13 @@ paths:
           headers:
             Set-Cookie:
               $ref: '#/components/headers/Cookies'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [step]
+                properties:
+                  step: { enum: [authenticated, verify_email] }
         default:
           description: Ответ ошибки нативного обработчика go-auth
   /auth/refresh:
@@ -254,7 +268,7 @@ paths:
                   $ref: '#/components/schemas/Password'
       responses:
         '201':
-          description: Профиль ученика связан с учётной записью. Дальше парольный вход.
+          description: Профиль ученика связан с учётной записью. Cookies выдаёт отдельный парольный вход.
           content:
             application/json:
               schema:
@@ -320,7 +334,7 @@ components:
       type: string
       format: password
       writeOnly: true
-    TeacherRegistration:
+    RegistrationRequest:
       type: object
       additionalProperties: false
       required: [email, first_name, last_name, password]

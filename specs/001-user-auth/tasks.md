@@ -12,13 +12,13 @@
 Проверяем кандидат `go-auth` v0.5.6 на отдельной PostgreSQL. Каркас приложения
 начинается после прохождения этого этапа.
 
-- [ ] T001 Проверить Go 1.27.x и загрузку `github.com/nazimdjebloun/go-auth@v0.5.6` во временном Go-модуле. Записать версию toolchain и результат загрузки в `specs/001-user-auth/research.md`.
-- [ ] T002 Во временном Go-модуле на отдельной PostgreSQL применить миграции и пройти подтверждение кода, вход, продление и отзыв через обработчики библиотеки. Записать результат в `specs/001-user-auth/quickstart.md`.
+- [X] T001 Проверить Go 1.27.x и загрузку `github.com/nazimdjebloun/go-auth@v0.5.6` во временном Go-модуле. Записать версию toolchain и результат загрузки в `specs/001-user-auth/research.md`.
+- [X] T002 Во временном Go-модуле на отдельной PostgreSQL применить миграции и пройти подтверждение кода, вход, продление и отзыв через обработчики библиотеки. Записать результат в `specs/001-user-auth/quickstart.md`.
   Проверить отказ в доступе до подтверждения. Сверить JSON, cookie, CSRF и правила сравнения email.
-- [ ] T003 Выдать приглашение из реальной сессии с `goauth.app.invites.create` и записать результат в `specs/001-user-auth/quickstart.md`.
+- [X] T003 Выдать приглашение из реальной сессии с `goauth.app.invites.create` и записать результат в `specs/001-user-auth/quickstart.md`.
   Проверить отказ без права, конфликт адреса, активацию по одному письму и сбой mailer после commit.
   Зафиксировать настройку роли и исходы в `specs/001-user-auth/research.md`.
-- [ ] T004 Найти доверенные сведения для сверки после commit go-auth и потери subject при регистрации преподавателя и принятии приглашения. Записать способы сверки и тег в `specs/001-user-auth/research.md` и `specs/001-user-auth/plan.md`.
+- [X] T004 Найти доверенные сведения для сверки после commit go-auth и потери subject при регистрации преподавателя и принятии приглашения. Записать способы сверки и тег в `specs/001-user-auth/research.md` и `specs/001-user-auth/plan.md`.
   Согласовать ответы с `specs/001-user-auth/contracts/openapi.yaml`.
 
 **Результат этапа.** Вход, делегированное приглашение и безопасная сверка
@@ -27,27 +27,22 @@
 
 ## Этап 2 — Каркас и общие операции
 
-- [ ] T005 Инициализировать `go.mod` и `go.sum` с Go 1.27.x.
+- [X] T005 Инициализировать `go.mod` и `go.sum` с Go 1.27.x.
   Зафиксировать `chi/v5`, `pgxpool`, проверенный go-auth и CLI миграций той же версии.
-- [ ] T006 [P] Добавить конфигурацию запуска, origin, сроки входа, временной журнал и проверенный `DefaultRoleSlug` в `cmd/tutor-api/config.go`.
-- [ ] T007 [P] Реализовать внедряемый тестовый mailer с отдельным JSONL в `internal/mail/journal.go` по [описанию доставки](research.md#доставка-и-сбои).
-- [ ] T008 [P] Подключить пул PostgreSQL в `internal/postgres/db.go` и явную прикладную команду миграций в `cmd/tutor-api/migrate.go`. Сохранить порядок библиотечных и прикладных миграций из [плана](plan.md).
-- [ ] T009 Создать таблицы профилей и идентификаторов в `migrations/00001_users.sql`.
-  Использовать ограничения из [data-model.md](data-model.md#записи-приложения) для app_users.id, app_users.email_normalized, app_users.role,
-  app_auth_identities.provider, app_auth_identities.subject, app_auth_identities.user_id.
-- [ ] T010 Создать таблицы приглашений, привязок и связей в `migrations/00002_onboarding_invitations.sql`.
-  Использовать ограничения из [data-model.md](data-model.md#записи-приложения) для app_student_invitations.id, app_student_invitations.teacher_id,
-  app_student_invitations.teacher_auth_subject, app_student_invitations.email_normalized,
-  app_student_invitations.go_auth_invite_id, app_student_invitations.expires_at,
-  app_onboarding.id, app_onboarding.email_normalized, app_onboarding.role, app_onboarding.student_invite_id,
-  app_teacher_students.student_id, app_teacher_students.teacher_id, app_teacher_students.invitation_id.
-- [ ] T011 Реализовать резервирование попытки по email, запись доверенного subject и переходы при сбое в `internal/postgres/onboarding.go`. Освобождать локальную резервацию после подтверждённого отказа до создания аккаунта.
-  Поля `app_onboarding.state` и `app_onboarding.go_auth_user_id` сверить с [data-model.md](data-model.md#общая-граница-транзакций).
-- [ ] T012 Реализовать чтение профиля по доверенному subject и общую транзакцию фиксации профиля, идентификатора и связи в `internal/postgres/profiles.go`. Использовать границы и повторяемость из [data-model.md](data-model.md#общая-граница-транзакций).
-- [ ] T013 Подключить go-auth с внедрёнными пулом, настройками и mailer в `internal/auth/goauth.go`. Извлечение доверенного actor и ID сессии добавить в `internal/auth/actor.go`.
-- [ ] T014 Собрать каркас роутера chi и подключение по явному списку в `internal/httpapi/router.go`. Настроить проверки Origin, JSON и лимитов для открытых обёрток в `internal/httpapi/middleware.go`.
+- [X] T006 [P] Добавить конфигурацию запуска, origin, сроки входа и проверенный `DefaultRoleSlug` в `cmd/tutor-api/config.go`.
+- [X] T007 [P] Реализовать внедряемый тестовый mailer, который пишет письма в stdout, в `internal/mail/log_mailer.go` по [описанию доставки](research.md#доставка-и-сбои).
+- [X] T008 [P] Подключить пул PostgreSQL в `internal/repository/postgres/db.go` и явную прикладную команду миграций в `cmd/tutor-api/migrate.go`. Сохранить порядок библиотечных и прикладных миграций из [плана](plan.md).
+- [X] T009 Создать таблицы профилей и идентификаторов в `migrations/00001_users.sql`.
+  Хранить связь с преподавателем в `app_users.teacher_id`. Использовать ограничения из [модели данных](data-model.md#записи-приложения).
+- [X] T010 Создать таблицы приглашений и попыток привязки в `migrations/00002_onboarding_invitations.sql`.
+  Использовать частичные индексы по email и поля внешней привязки из [модели данных](data-model.md#записи-приложения).
+- [X] T011 Реализовать резервирование попытки по email, запись доверенного subject и переходы при сбое в `internal/repository/postgres/onboarding.go`. Освобождать локальную резервацию после подтверждённого отказа до создания аккаунта.
+  Поля `app_onboarding.state` и `app_onboarding.auth_subject` сверить с [data-model.md](data-model.md#общая-граница-транзакций).
+- [X] T012 Реализовать чтение профиля по доверенному subject и общую транзакцию фиксации профиля, идентификатора и связи в `internal/repository/postgres/profiles.go`. Использовать границы и повторяемость из [data-model.md](data-model.md#общая-граница-транзакций).
+- [X] T013 Подключить go-auth с внедрёнными пулом, настройками и mailer в `internal/auth/goauth.go`. Извлечение доверенного actor и ID сессии добавить в `internal/auth/actor.go`.
+- [X] T014 Собрать каркас роутера chi и подключение по явному списку в `internal/handler/httpapi/router.go`. Настроить проверки Origin, JSON и лимитов для открытых обёрток в `internal/handler/httpapi/middleware.go`.
   Для защищённых ручек подключить штатную защиту go-auth. Ручки регистрируются в задачах своих историй.
-- [ ] T015 Собрать сервис и контролируемое завершение ресурсов в `cmd/tutor-api/main.go` по [порядку DI](plan.md#project-structure).
+- [X] T015 Собрать сервис и контролируемое завершение ресурсов в `cmd/tutor-api/main.go` по [порядку DI](plan.md#project-structure).
 
 **Результат этапа.** Миграции и запуск воспроизводимы по проверенному тегу.
 В HTTP доступны только маршруты, которые регистрирует приложение.
@@ -58,12 +53,12 @@
 подтверждения вход не даёт доступ к профилю. После подтверждения и входа
 `GET /me` возвращает имя, фамилию и роль преподавателя.
 
-- [ ] T016 [US1] Добавить HTTP-проверки CSRF bootstrap, регистрации, подтверждения кода, повтора кода и входа в `internal/httpapi/teacher_integration_test.go`.
+- [X] T016 [US1] Добавить HTTP-проверки CSRF bootstrap, регистрации, подтверждения кода, повтора кода и входа в `internal/handler/httpapi/teacher_integration_test.go`.
   Покрыть занятый email, одинаковую ошибку для неизвестного адреса и неверного пароля и лимиты входа, подтверждения и отправки кода.
-- [ ] T017 [US1] Реализовать запуск регистрации, вызов go-auth и сохранение профиля из доверенного результата в `internal/users/teacher_registration.go`.
+- [X] T017 [US1] Реализовать запуск регистрации, вызов go-auth и сохранение профиля из доверенного результата в `internal/usecase/userauth/register.go`.
   Данные `app_onboarding.first_name` и `app_onboarding.last_name` берём из [data-model.md](data-model.md#преподаватель).
-- [ ] T018 [US1] Подключить обёртку `/auth/register` и библиотечные обработчики CSRF, подтверждения, повтора кода и входа в `internal/httpapi/teacher_routes.go` по [OpenAPI](contracts/openapi.yaml).
-- [ ] T019 [US1] Реализовать получение собственного профиля в `internal/users/profile.go` и `internal/httpapi/profile_routes.go`.
+- [X] T018 [US1] Подключить обёртку `/auth/register` и библиотечные обработчики CSRF, подтверждения, повтора кода и входа в `internal/handler/httpapi/register.go` по [OpenAPI](contracts/openapi.yaml).
+- [X] T019 [US1] Реализовать получение собственного профиля в `internal/usecase/userauth/get_profile.go` и `internal/handler/httpapi/profile.go`.
   Ручка `GET /me` покрывает критерий SC-001.
 
 ## Этап 4 — US2. Приглашение ученика (P2)
@@ -72,16 +67,16 @@
 приглашение. Ученик принимает его по одному письму, входит и видит свой
 профиль и ID преподавателя.
 
-- [ ] T020 [US2] Добавить проверки выдачи и принятия приглашения в `internal/httpapi/invitation_integration_test.go`.
+- [X] T020 [US2] Добавить проверки выдачи и принятия приглашения в `internal/handler/httpapi/invitation_integration_test.go`.
   Покрыть параллельные выдачу и принятие, лимит отправки, истечение, сбой почты и занятый после выдачи email.
   Проверить повтор с новым паролем после отклонения первого и отдельный вход ученика после принятия.
-- [ ] T021 [US2] Реализовать резервирование адреса и переходы приглашения в `internal/postgres/invitations.go`.
+- [X] T021 [US2] Реализовать резервирование адреса и переходы приглашения в `internal/repository/postgres/invitations.go`.
   Для `app_student_invitations.state` и `app_student_invitations.delivery_status` использовать [data-model.md](data-model.md#ученик).
-- [ ] T022 [US2] Реализовать выдачу от прикладного преподавателя в `internal/users/invite_student.go`. Проверять продуктовую роль и передавать ID текущего аккаунта go-auth и сессии.
+- [X] T022 [US2] Реализовать выдачу от прикладного преподавателя в `internal/usecase/userauth/issue_invitation.go`. Проверять продуктовую роль и передавать ID текущего аккаунта go-auth и сессии.
   Поля `app_student_invitations.first_name` и `app_student_invitations.last_name` сохранять по [data-model.md](data-model.md#записи-приложения).
-- [ ] T023 [US2] Реализовать принятие в `internal/users/accept_student.go`. Сверять приглашение с нашей записью и сохранять subject от go-auth.
+- [X] T023 [US2] Реализовать принятие в `internal/usecase/userauth/accept_invitation.go`. Сверять приглашение с нашей записью и сохранять subject от go-auth.
   Фиксировать профиль, связь и `accepted` одной транзакцией. Покрывает SC-002 и SC-003.
-- [ ] T024 [US2] Подключить защищённую выдачу и приём одноразового токена в `internal/httpapi/invitation_routes.go` по [OpenAPI](contracts/openapi.yaml).
+- [X] T024 [US2] Подключить защищённую выдачу и приём одноразового токена в `internal/handler/httpapi/invitations.go` по [OpenAPI](contracts/openapi.yaml).
   Ответ принятия содержит ID ученика, cookie устанавливает последующий парольный вход.
 
 ## Этап 5 — US3. Роли и восстановление профиля (P3)
@@ -90,13 +85,13 @@
 публичные административные маршруты недоступны. После сбоя с сохранённым
 subject повторная привязка создаёт ровно один профиль и связь.
 
-- [ ] T025 [US3] Добавить проверки роли, закрытых маршрутов и двух точек отказа между commit go-auth и привязкой в `internal/httpapi/profile_access_integration_test.go`.
+- [X] T025 [US3] Добавить проверки роли, закрытых маршрутов и двух точек отказа между commit go-auth и привязкой в `internal/handler/httpapi/profile_access_integration_test.go`.
   Проверить `GET /me` и `POST /me/complete-profile`.
   Ученик с тем же техническим правом выдачи получает `403`.
   Встроенное принятие приглашения и административные маршруты недоступны. Регистрация идёт через прикладную обёртку.
   Проверить отказ на выдаче и завершении профиля с действующей сессией при неверном Origin или CSRF.
-- [ ] T026 [US3] Реализовать повторную привязку по доверенному subject в `internal/users/profile_recovery.go`. Неизвестный subject проводить через проверенную в T004 сверку.
-- [ ] T027 [US3] Подключить `POST /me/complete-profile` в `internal/httpapi/profile_recovery_routes.go`.
+- [X] T026 [US3] Реализовать повторную привязку по доверенному subject в `internal/usecase/userauth/complete_profile.go`. Неизвестный subject проводить через проверенную в T004 сверку.
+- [X] T027 [US3] Подключить `POST /me/complete-profile` в `internal/handler/httpapi/profile.go`.
   Проверить `409` от прикладных операций до завершения привязки. Покрывает критерий SC-004.
 
 ## Этап 6 — US4. Продление и отзыв (P3)
@@ -104,15 +99,15 @@ subject повторная привязка создаёт ровно один �
 **Самостоятельная проверка.** Действующий refresh продлевает вход без пароля.
 Отозванная сессия теряет доступ к профилю и возможность продления.
 
-- [ ] T028 [US4] Добавить проверки продления, параллельных refresh, повтора старого refresh, предельного срока, выхода и отзыва всех сессий в `internal/httpapi/session_integration_test.go`.
-- [ ] T029 [US4] Подключить библиотечные обработчики продления и выхода со штатными cookie и CSRF в `internal/httpapi/session_routes.go`.
+- [X] T028 [US4] Добавить проверки продления, параллельных refresh, повтора старого refresh, предельного срока, выхода и отзыва всех сессий в `internal/handler/httpapi/session_integration_test.go`.
+- [X] T029 [US4] Подключить библиотечные обработчики продления и выхода со штатными cookie и CSRF в `internal/handler/httpapi/router.go`.
   Маршруты `/auth/refresh` и `/auth/logout` сверить с [OpenAPI](contracts/openapi.yaml).
-- [ ] T030 [US4] Реализовать внутреннюю операцию отзыва всех входов через подтверждённый API go-auth и доверенного actor в `internal/auth/sessions.go`. Покрывает критерий SC-005.
+- [X] T030 [US4] Реализовать внутреннюю операцию отзыва всех входов через подтверждённый API go-auth и доверенного actor в `internal/auth/sessions.go`. Покрывает критерий SC-005.
 
 ## Этап 7 — Сквозная проверка
 
-- [ ] T031 Прогнать интеграционные тесты на чистой PostgreSQL после обоих наборов миграций. Проверить журнал на секреты сессии, отдельно от тестовых писем. Результат записать в `specs/001-user-auth/quickstart.md`.
-- [ ] T032 Пройти HTTP-сценарии из `specs/001-user-auth/quickstart.md`. Сверить реальные статусы, CSRF, cookie и прикладные ответы с `specs/001-user-auth/contracts/openapi.yaml`.
+- [X] T031 Прогнать интеграционные тесты на чистой PostgreSQL после обоих наборов миграций. Проверить журнал на секреты сессии, отдельно от тестовых писем. Результат записать в `specs/001-user-auth/quickstart.md`.
+- [X] T032 Пройти HTTP-сценарии из `specs/001-user-auth/quickstart.md`. Сверить реальные статусы, CSRF, cookie и прикладные ответы с `specs/001-user-auth/contracts/openapi.yaml`.
 
 ## Зависимости и порядок
 
