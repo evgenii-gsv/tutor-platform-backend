@@ -2,18 +2,25 @@ name: tutor-staging
 
 services:
   db:
+    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD for staging}
+    volumes:
+      - backups:/backups
     restart: unless-stopped
 
   migrate:
-    image: tutor-api:staging
+    image: &staging-image tutor-api:staging-${TUTOR_REVISION:?Set TUTOR_REVISION for staging}
 
   api:
-    image: tutor-api:staging
+    image: *staging-image
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN for staging}
       GOAUTH_SECRET: ${GOAUTH_SECRET:?Set GOAUTH_SECRET for staging}
+    # Staging runs and checks the one-off migration in deploy/staging.sh.
+    depends_on: !override
+      db:
+        condition: service_healthy
     networks:
       default: {}
       proxy:
@@ -24,4 +31,12 @@ services:
 networks:
   proxy:
     name: ${STAGING_PROXY_NETWORK:-tutor-staging-proxy}
+    external: true
+
+volumes:
+  postgres:
+    name: tutor-staging-postgres
+    external: true
+  backups:
+    name: tutor-staging-backups
     external: true

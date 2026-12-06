@@ -35,6 +35,8 @@
 - [x] T010 Проверить интеграционные тесты, первый запуск, повтор с сохранением данных и отказ при ошибке миграции по `specs/002-app-deployment/quickstart.md`.
 - [x] T011 Добавить локальные команды в `Makefile` и проверить переход из run в debug и сохранение данных после stop.
 - [x] T012 Подключить staging API к сети Caddy в `compose.staging.yaml` и проверить HTTPS до и после замены контейнера.
+- [x] T013 Закрепить образ по SHA и тома staging в `compose.staging.yaml`. В `deploy/staging.sh` сохранять дамп до миграций и проверять сценарии отказа.
+- [x] T014 Дождаться HTTP 200 через публичный HTTPS в `.github/workflows/backend.yml` и описать восстановление дампа в `specs/002-app-deployment/quickstart.md`.
 
 ## Зависимости
 

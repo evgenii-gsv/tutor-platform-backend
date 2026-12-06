@@ -47,6 +47,15 @@ curl -fsS http://localhost:8080/api/1/auth/csrf-token
 
 В репозитории GitHub создайте environment `staging` и разрешите деплой из `main`. Runner должен подключаться к Docker Engine по SSH. На машине нужны Docker CLI, доступ SSH-пользователя к сокету Docker и доступ сборки к Docker Hub и Go module proxy.
 
+До первого деплоя подготовьте два внешних тома на целевом Docker Engine. `tutor-staging-postgres` хранит данные PostgreSQL. `tutor-staging-backups` хранит дампы и должен допускать запись внутри контейнера от UID 0. Для проверки на отдельном Docker Engine создайте обычные именованные тома:
+
+```sh
+docker volume create tutor-staging-postgres
+docker volume create tutor-staging-backups
+```
+
+Если PostgreSQL уже развёрнут по прежней схеме томов, скрипт завершится до остановки API. Перенос в новые тома выполните отдельно через проверенный дамп. Перед первым деплоем с новой конфигурацией убедитесь, что база использует оба внешних тома.
+
 Подключите Caddy и staging API к общей Docker-сети на одном Docker Engine. Можно использовать существующую сеть Caddy. Для отдельной сети выполните на сервере:
 
 ```sh
@@ -76,15 +85,35 @@ reverse_proxy /api/1/* tutor-staging-api:8080
 | `POSTGRES_PASSWORD` | Secret | Постоянный пароль PostgreSQL. Сгенерируйте `openssl rand -hex 32`. |
 | `GOAUTH_SECRET` | Secret | Постоянный секрет сессий. Сгенерируйте отдельным `openssl rand -hex 32`. |
 
-После мержа workflow Backend запускает тесты и проверку Compose. Деплой начнётся, если проверенный SHA всё ещё последний в `main`. Проверьте результат миграций и статус healthy в job `deploy`.
+После мержа workflow Backend запускает тесты и проверку Compose. Деплой начнётся, если проверенный SHA всё ещё последний в `main`. Workflow передаёт этот SHA как `TUTOR_REVISION`. Скрипт собирает образ для этого коммита, сохраняет дамп и применяет миграции. Запуск завершается успешно после проверки API в контейнере и HTTP 200 по публичному HTTPS.
 
-Для внешней проверки задайте `APP_ORIGIN` равным публичному HTTPS origin и выполните:
+Для внешней проверки задайте `APP_ORIGIN` равным публичному HTTPS origin. Ожидаемый код ответа — `200`.
 
 ```sh
-curl -fsS "$APP_ORIGIN/api/1/auth/csrf-token"
+curl --silent --show-error --output /dev/null --write-out '%{http_code}\n' \
+  --max-time 10 "$APP_ORIGIN/api/1/auth/csrf-token"
 ```
 
-Сохраните пароль БД и секрет сессий между деплоями. Смена секрета сессий завершает текущие сессии, а смена переменной пароля сама по себе не меняет пароль в созданной базе. Если миграции падают, API остаётся остановленным до повторного деплоя.
+Сохраните пароль БД и секрет сессий между деплоями. Смена секрета сессий завершает текущие сессии. Пароль существующей базы меняется отдельной операцией в PostgreSQL.
+
+## Дамп и восстановление staging
+
+Каждый деплой перед миграциями сохраняет дамп в `/backups` контейнера PostgreSQL. Имя файла содержит SHA разворачиваемого коммита и время создания в UTC. Готовый файл получает суффикс `.dump` после проверки списка объектов. Дамп хранится в серверном томе.
+
+При ошибке дампа скрипт запускает прежний API, если он работал. При ошибке миграции API остаётся остановленным. Если новый контейнер не проходит внутреннюю проверку готовности, скрипт останавливает его. Ошибка внешнего HTTPS-запроса завершает workflow с ошибкой и оставляет контейнер доступным для диагностики.
+
+Восстановление рабочей базы выполняет оператор. Сначала проверьте дамп в отдельной пустой базе. Подставьте имя файла вместо `ИМЯ_ФАЙЛА.dump` и выполните на целевом Docker Engine:
+
+```sh
+db_container=$(docker ps -q --filter label=com.docker.compose.project=tutor-staging \
+  --filter label=com.docker.compose.service=db)
+docker exec --user 0 "$db_container" ls -l /backups
+restore_db="tutor_restore_$(date -u +%s)_$$"
+docker exec --user 0 "$db_container" sh -ec '
+  createdb --username="$POSTGRES_USER" --template=template0 "$2"
+  pg_restore --exit-on-error --username="$POSTGRES_USER" --dbname="$2" "$1"
+' -- /backups/ИМЯ_ФАЙЛА.dump "$restore_db" && printf '%s\n' "$restore_db"
+```
 
 ## Первый запуск регистрации
 

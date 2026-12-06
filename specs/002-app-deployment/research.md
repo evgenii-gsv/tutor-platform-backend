@@ -6,9 +6,9 @@
 
 Caddy и API staging используют общую внешнюю сеть. Caddy находит API по сетевому имени после замены контейнера. API и миграции обращаются к PostgreSQL по имени `db` в сети проекта. [Сети Compose](https://docs.docker.com/compose/how-tos/networking/#connecting-multiple-compose-projects)
 
-Compose ждёт PostgreSQL перед запуском миграций. Сначала CLI go-auth применяет свою схему, затем `tutor-api migrate` проверяет её и применяет SQL проекта. В local run API ждёт успешного завершения контейнера миграций. На staging скрипт собирает образ, останавливает API на время миграций и запускает новую версию после их успеха. [Порядок запуска сервисов](https://docs.docker.com/compose/how-tos/startup-order/)
+Compose ждёт PostgreSQL перед запуском миграций. Сначала CLI go-auth применяет свою схему, затем `tutor-api migrate` проверяет её и применяет SQL проекта. В local run API ждёт успешного завершения контейнера миграций. На staging скрипт собирает образ с тегом по SHA и останавливает API на время дампа и миграций. [Порядок запуска сервисов](https://docs.docker.com/compose/how-tos/startup-order/)
 
-Монтируем том PostgreSQL 18 в `/var/lib/postgresql`. Сервер хранит данные в подкаталоге по версии, и повторное создание контейнера подключает тот же том. [Официальный образ PostgreSQL](https://hub.docker.com/_/postgres)
+Монтируем том PostgreSQL 18 в `/var/lib/postgresql`. Сервер хранит данные в подкаталоге по версии, и повторное создание контейнера подключает тот же том. На staging отдельно монтируем внешний том для дампов и проверяем список объектов перед переименованием файла. [Официальный образ PostgreSQL](https://hub.docker.com/_/postgres) · [Резервное копирование PostgreSQL](https://www.postgresql.org/docs/18/backup-dump.html)
 
 ## Деплой
 

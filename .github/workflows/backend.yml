@@ -111,4 +111,18 @@ jobs:
           EOF
 
           docker context create tutor-staging --docker host=ssh://tutor-staging
+          docker --context tutor-staging version
           DOCKER_CONTEXT=tutor-staging bash deploy/staging.sh
+
+          for attempt in {1..12}; do
+            if status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+              --max-time 5 "$APP_ORIGIN/api/1/auth/csrf-token") && [[ "$status" == 200 ]]; then
+              echo 'Staging returned HTTP 200.'
+              exit 0
+            fi
+            if [[ "$attempt" -lt 12 ]]; then
+              sleep 5
+            fi
+          done
+          echo 'Staging did not return HTTP 200 before the HTTPS check timed out.' >&2
+          exit 1
