@@ -17,6 +17,13 @@ services:
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN for staging}
       GOAUTH_SECRET: ${GOAUTH_SECRET:?Set GOAUTH_SECRET for staging}
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM for staging}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST for staging}
+      SMTP_USERNAME_FILE: /run/secrets/smtp_username
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+    secrets:
+      - smtp_username
+      - smtp_password
     # Staging runs and checks the one-off migration in deploy/staging.sh.
     depends_on: !override
       db:
@@ -27,6 +34,12 @@ services:
         aliases:
           - tutor-staging-api
     restart: unless-stopped
+
+secrets:
+  smtp_username:
+    environment: SMTP_USERNAME
+  smtp_password:
+    environment: SMTP_PASSWORD
 
 networks:
   proxy:

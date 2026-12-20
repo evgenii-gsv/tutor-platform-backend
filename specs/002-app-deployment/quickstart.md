@@ -84,6 +84,12 @@ reverse_proxy /api/1/* tutor-staging-api:8080
 | `SSH_KNOWN_HOSTS` | Secret | Проверенная запись `known_hosts` для хоста и порта. |
 | `POSTGRES_PASSWORD` | Secret | Постоянный пароль PostgreSQL. Сгенерируйте `openssl rand -hex 32`. |
 | `GOAUTH_SECRET` | Secret | Постоянный секрет сессий. Сгенерируйте отдельным `openssl rand -hex 32`. |
+| `MAIL_FROM` | Variable | Адрес отправителя. |
+| `SMTP_HOST` | Variable | Имя SMTP-сервера без схемы и порта. Приложение использует TLS на порту 465. |
+| `SMTP_USERNAME` | Secret | Имя пользователя SMTP. |
+| `SMTP_PASSWORD` | Secret | Пароль SMTP. |
+
+После сборки и до остановки API команда `tutor-api check-config` проверяет конфигурацию без отправки писем.
 
 После мержа workflow Backend запускает тесты и проверку Compose. Деплой начнётся, если проверенный SHA всё ещё последний в `main`. Workflow передаёт этот SHA как `TUTOR_REVISION`. Скрипт собирает образ для этого коммита, сохраняет дамп и применяет миграции. Запуск завершается успешно после проверки API в контейнере и HTTP 200 по публичному HTTPS.
 
@@ -146,7 +152,7 @@ docker exec -it -e ADMIN_EMAIL -e ADMIN_PASSWORD "$TUTOR_CONTAINER" tutor-api se
 unset ADMIN_EMAIL ADMIN_PASSWORD
 ```
 
-При настройке роли введите код, который напечатает `setup-role`. Письма регистрации и приглашений появляются в журнале API. [Проверка регистрации и входа](../001-user-auth/quickstart.md#преподаватель-и-ученик)
+На staging введите код из почты администратора. Письма регистрации и приглашений приходят на адреса пользователей. Локально `setup-role` печатает письмо в терминале, а остальные письма появляются в журнале API. [Проверка регистрации и входа](../001-user-auth/quickstart.md#преподаватель-и-ученик)
 
 ## Проверка перезапуска и ошибки миграции
 

@@ -84,6 +84,10 @@ jobs:
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           GOAUTH_SECRET: ${{ secrets.GOAUTH_SECRET }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           STAGING_PROXY_NETWORK: ${{ vars.PROXY_NETWORK }}
           TUTOR_REVISION: ${{ github.sha }}
         run: |

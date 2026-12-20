@@ -17,3 +17,5 @@
 ## Staging
 
 GitHub Actions запускает тесты для pull request и после обновления `main`. Деплой обновляет staging, когда проверенный коммит остаётся последним в `main`. [Настройка staging](specs/002-app-deployment/quickstart.md#staging)
+
+На staging письма приходят на адреса пользователей. Локально коды и ссылки доступны в `make logs`.

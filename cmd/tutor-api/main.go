@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -15,13 +16,12 @@ import (
 	"time"
 
 	"github.com/evgenii-gsv/tutor-platform-backend/internal/auth"
-	"github.com/evgenii-gsv/tutor-platform-backend/internal/mail"
 	"github.com/evgenii-gsv/tutor-platform-backend/internal/repository/postgres"
 	"github.com/nazimdjebloun/go-auth/api"
 )
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	logger := newLogger(os.Stderr)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Args[1:], logger); err != nil {
@@ -30,13 +30,25 @@ func main() {
 	}
 }
 
+func newLogger(output io.Writer) *slog.Logger {
+	// go-auth includes the account email in registration and invitation events.
+	return slog.New(slog.NewJSONHandler(output, &slog.HandlerOptions{
+		ReplaceAttr: func(_ []string, attr slog.Attr) slog.Attr {
+			if attr.Key == "email" {
+				return slog.Attr{}
+			}
+			return attr
+		},
+	}))
+}
+
 func run(ctx context.Context, args []string, logger *slog.Logger) error {
-	if len(args) != 1 || !slices.Contains([]string{"serve", "migrate", "setup-role"}, args[0]) {
-		return errors.New("usage: tutor-api {serve|migrate|setup-role}")
+	if len(args) != 1 || !slices.Contains([]string{"serve", "migrate", "setup-role", "check-config"}, args[0]) {
+		return errors.New("usage: tutor-api {serve|migrate|setup-role|check-config}")
 	}
 	command := args[0]
 	cfg, err := loadConfig(command)
-	if err != nil {
+	if err != nil || command == "check-config" {
 		return err
 	}
 	connectCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -50,7 +62,7 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		return migrate(ctx, pool)
 	}
 
-	provider, err := auth.New(ctx, pool, cfg.auth, mail.NewLogMailer(os.Stdout), logger)
+	provider, err := auth.New(ctx, pool, cfg.auth, cfg.mailer, logger)
 	if err != nil {
 		return err
 	}
@@ -104,7 +116,7 @@ func setupRole(ctx context.Context, provider *auth.Provider) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(os.Stderr, "Enter the administrator code from the email printed above.")
+	fmt.Fprintln(os.Stderr, "Enter the code from the administrator's email.")
 	scanner := bufio.NewScanner(os.Stdin)
 	if !scanner.Scan() {
 		return errors.New("administrator email code is required")
