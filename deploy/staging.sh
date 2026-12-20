@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+: "${MAIL_FROM:?Set MAIL_FROM}" "${SMTP_HOST:?Set SMTP_HOST}"
+: "${SMTP_USERNAME:?Set SMTP_USERNAME}" "${SMTP_PASSWORD:?Set SMTP_PASSWORD}"
+
 if [[ ! ${TUTOR_REVISION:-} =~ ^[0-9a-f]{40}$ ]]; then
   echo 'TUTOR_REVISION must be a full lowercase Git SHA.' >&2
   exit 1
@@ -22,6 +25,7 @@ compose=(docker compose --project-name tutor-staging -f compose.yaml -f compose.
 docker network inspect "${STAGING_PROXY_NETWORK:-tutor-staging-proxy}" > /dev/null
 docker volume inspect tutor-staging-postgres tutor-staging-backups > /dev/null
 "${compose[@]}" build api
+"${compose[@]}" run --rm --no-deps api check-config
 "${compose[@]}" up --no-recreate --wait --wait-timeout 120 db
 
 db_container=$("${compose[@]}" ps -q db)
@@ -54,7 +58,8 @@ BACKUP
 fi
 
 "${compose[@]}" run --rm --no-deps migrate
-if ! "${compose[@]}" up --no-deps --wait --wait-timeout 120 api; then
+# Compose may not detect a change to the contents of an environment-backed secret.
+if ! "${compose[@]}" up --force-recreate --no-deps --wait --wait-timeout 120 api; then
   echo 'The new API did not become ready. Stopping it.' >&2
   "${compose[@]}" stop api
   exit 1
